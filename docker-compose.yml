@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: medifusion_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: medifusion_db
+      POSTGRES_USER: medifusion_user
+      POSTGRES_PASSWORD: medifusion_secure_password_2026
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medifusion_user -d medifusion_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: medifusion_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: medifusion_backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_MODE: production
+      DATABASE_URL: postgresql+psycopg2://medifusion_user:medifusion_secure_password_2026@postgres:5432/medifusion_db
+      JWT_SECRET_KEY: medifusion-aq-clinical-production-secret-key-2026
+      PLACES_PROVIDER: osm
+      GOOGLE_PLACES_API_KEY: ""
+      CORS_ORIGINS: "*"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/app/static:/app/backend/app/static
+
+volumes:
+  postgres_data:
+  redis_data:
